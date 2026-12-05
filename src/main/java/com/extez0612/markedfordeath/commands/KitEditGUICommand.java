@@ -1,16 +1,15 @@
 package com.extez0612.markedfordeath.commands;
 
 import com.extez0612.markedfordeath.MarkedForDeath;
+import com.extez0612.markedfordeath.gui.HeadFactory;
+import com.extez0612.markedfordeath.managers.LangManager;
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
 import org.bukkit.Material;
 import org.bukkit.command.*;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.meta.ItemMeta;
-
-import java.util.Arrays;
 
 public class KitEditGUICommand implements CommandExecutor {
 
@@ -21,42 +20,39 @@ public class KitEditGUICommand implements CommandExecutor {
      *  Satır 1 (9-17) : G G [Runner=11] G [Guardian=13] G [Imposter=15] G G
      *  Satır 2 (18-26): G G G G [Leave=22] G G G G
      */
+    public static final int SIZE          = 27;
     public static final int SLOT_RUNNER   = 11;
     public static final int SLOT_GUARDIAN = 13;
     public static final int SLOT_IMPOSTER = 15;
     public static final int SLOT_LEAVE    = 22;
 
+    /**
+     * GUI'yi başlığı yerine sahibine (holder) göre tanımak için işaretçi.
+     * Başlık karşılaştırması güvenilir değildir: aynı isimde başka bir envanter
+     * GUI sanılabilir; ayrıca InventoryView API'si sürümler arasında değişti.
+     */
+    public static final class Holder implements InventoryHolder {
+        private Inventory inventory;
+
+        @Override
+        public Inventory getInventory() { return inventory; }
+    }
+
     private final MarkedForDeath plugin;
 
-    /** Son açılan GUI'nin (dile göre üretilen) tam başlığı — listener eşleştirmesi için. */
-    private String lastTitle;
-
     public KitEditGUICommand(MarkedForDeath plugin) {
-        this.plugin    = plugin;
-        this.lastTitle = buildTitle();
+        this.plugin = plugin;
     }
-
-    /**
-     * GUI başlığını aktif dile göre üretir (lang dosyasındaki "gui.title" anahtarı).
-     * Türkçe seçiliyken her zaman Türkçe, İngilizce seçiliyken her zaman İngilizce görünür.
-     */
-    private String buildTitle() {
-        return ChatColor.DARK_RED + "" + ChatColor.BOLD
-                + plugin.getLangManager().getRaw("gui.title");
-    }
-
-    /** Bu GUI'yi tanımlamak için kullanılan güncel başlık (listener bunu kullanır). */
-    public String getGuiTitle() { return lastTitle; }
 
     @Override
     public boolean onCommand(CommandSender sender, Command cmd, String label, String[] args) {
         if (!(sender instanceof Player)) {
-            sender.sendMessage(plugin.getLangManager().get("commands.player-only"));
+            sender.sendMessage(plugin.getLangManager().get(sender, "commands.player-only"));
             return true;
         }
         Player p = (Player) sender;
-        if (!p.hasPermission("markedfordeath.kitedit")) {
-            p.sendMessage(plugin.getLangManager().get("commands.no-permission"));
+        if (!p.hasPermission(KitEditCommand.PERMISSION)) {
+            p.sendMessage(plugin.getLangManager().get(p, "commands.no-permission"));
             return true;
         }
         openGUI(p);
@@ -66,71 +62,67 @@ public class KitEditGUICommand implements CommandExecutor {
     // ── GUI builder ────────────────────────────────────────────────────────
 
     public void openGUI(Player p) {
-        // Dil her değişebileceği (reload) için başlığı her açılışta tazele.
-        lastTitle = buildTitle();
+        LangManager lang = plugin.getLangManager();
 
-        Inventory inv = Bukkit.createInventory(null, 27, lastTitle);
+        Holder holder = new Holder();
+        Inventory inv = Bukkit.createInventory(holder, SIZE, lang.getRaw(p, "gui.title"));
+        holder.inventory = inv;
+
         KitEditCommand kitEdit = plugin.getKitEditCommand();
 
-        // Tüm slotları cam dolgu ile kapat
-        ItemStack filler = named(new ItemStack(Material.GRAY_STAINED_GLASS_PANE), " ");
-        for (int i = 0; i < 27; i++) inv.setItem(i, filler);
+        // Kenarlar siyah, iç kısım gri cam: butonlar öne çıkar.
+        ItemStack border = filler(Material.BLACK_STAINED_GLASS_PANE);
+        ItemStack inner  = filler(Material.GRAY_STAINED_GLASS_PANE);
+        for (int i = 0; i < SIZE; i++) {
+            boolean edge = i < 9 || i >= SIZE - 9 || i % 9 == 0 || i % 9 == 8;
+            inv.setItem(i, edge ? border : inner);
+        }
 
-        String runnerName   = plugin.getLangManager().getRaw("gui.kit-runner");
-        String guardianName = plugin.getLangManager().getRaw("gui.kit-guardian");
-        String imposterName = plugin.getLangManager().getRaw("gui.kit-imposter");
-        String leaveName    = ChatColor.RED + plugin.getLangManager().getRaw("gui.leave");
-
-        // Runner  -> Oyuncu kafası (Steve)
-        // Guardian -> Örümcek ağı
-        // Imposter -> Demir kılıç
-        inv.setItem(SLOT_RUNNER,   buildKitItem(p, kitEdit, "runner",   runnerName,   Material.PLAYER_HEAD));
-        inv.setItem(SLOT_GUARDIAN, buildKitItem(p, kitEdit, "guardian", guardianName, Material.COBWEB));
-        inv.setItem(SLOT_IMPOSTER, buildKitItem(p, kitEdit, "imposter", imposterName, Material.IRON_SWORD));
-        inv.setItem(SLOT_LEAVE,    buildLeaveItem(leaveName, kitEdit.isEditing(p)));
+        inv.setItem(SLOT_RUNNER,   buildKitItem(p, kitEdit, "runner",   "gui.kit-runner",   Material.PLAYER_HEAD));
+        inv.setItem(SLOT_GUARDIAN, buildKitItem(p, kitEdit, "guardian", "gui.kit-guardian", Material.SHIELD));
+        inv.setItem(SLOT_IMPOSTER, buildKitItem(p, kitEdit, "imposter", "gui.kit-imposter", Material.IRON_SWORD));
+        inv.setItem(SLOT_LEAVE,    buildLeaveItem(p, kitEdit.isEditing(p)));
 
         p.openInventory(inv);
     }
 
+    /** Kilitli kit butonunun yerine konan bariyer. */
+    public ItemStack buildBlockedItem(Player p) {
+        return HeadFactory.decorate(new ItemStack(Material.BARRIER),
+                plugin.getLangManager().getRaw(p, "gui.switch-blocked-name"),
+                plugin.getLangManager().getRawList(p, "gui.switch-blocked-lore"));
+    }
+
     // ── Item builder'ları ──────────────────────────────────────────────────
 
-    /**
-     * Tüm kit slotları verilen sabit material ile gösterilir.
-     * Düzenlenen kit yeşil + lore ile, diğerleri sarı ile gösterilir.
-     * Bariyer dönüşümü yalnızca tıklama anında (KitEditGUIListener) yapılır.
-     */
     private ItemStack buildKitItem(Player p, KitEditCommand kitEdit,
-                                   String kit, String displayName, Material material) {
+                                   String kit, String nameKey, Material material) {
+        LangManager lang = plugin.getLangManager();
+        String items = String.valueOf(plugin.getKitManager().getKit(kit).size());
+
         if (kitEdit.isEditing(p) && kit.equals(kitEdit.getEditingKit(p))) {
-            // Şu an düzenlenen kit: yeşil renk + "editing" lore
-            ItemStack item = named(new ItemStack(material), ChatColor.GREEN + displayName);
-            addLore(item, ChatColor.YELLOW + plugin.getLangManager().getRaw("gui.editing-lore"));
-            return item;
+            return HeadFactory.decorate(new ItemStack(material),
+                    lang.getRaw(p, "gui.editing-prefix") + lang.getRaw(p, nameKey),
+                    lang.getRawList(p, "gui.editing-lore", "{items}", items));
         }
-        // Diğer kitler: normal sarı ikon — tıklamada bariyer olabilir (listener yapar)
-        return named(new ItemStack(material), ChatColor.YELLOW + displayName);
-    }
 
-    private ItemStack buildLeaveItem(String displayName, boolean isEditing) {
-        ItemStack item = named(new ItemStack(Material.RED_CONCRETE), displayName);
-        if (!isEditing) {
-            addLore(item, ChatColor.GRAY + plugin.getLangManager().getRaw("gui.not-editing-lore"));
+        String editor = kitEdit.getEditorNameForKit(kit);
+        if (editor != null) {
+            return HeadFactory.decorate(new ItemStack(material), lang.getRaw(p, nameKey),
+                    lang.getRawList(p, "gui.kit-busy-lore", "{player}", editor, "{items}", items));
         }
-        return item;
+        return HeadFactory.decorate(new ItemStack(material), lang.getRaw(p, nameKey),
+                lang.getRawList(p, "gui.kit-lore", "{items}", items));
     }
 
-    // ── Yardımcılar ────────────────────────────────────────────────────────
-
-    private ItemStack named(ItemStack item, String name) {
-        ItemMeta meta = item.getItemMeta();
-        if (meta != null) { meta.setDisplayName(name); item.setItemMeta(meta); }
-        return item;
+    private ItemStack buildLeaveItem(Player p, boolean isEditing) {
+        LangManager lang = plugin.getLangManager();
+        return HeadFactory.decorate(new ItemStack(isEditing ? Material.LIME_CONCRETE : Material.RED_CONCRETE),
+                lang.getRaw(p, "gui.leave"),
+                lang.getRawList(p, isEditing ? "gui.leave-lore" : "gui.not-editing-lore"));
     }
 
-    private void addLore(ItemStack item, String... lore) {
-        ItemMeta meta = item.getItemMeta();
-        if (meta == null) return;
-        meta.setLore(Arrays.asList(lore));
-        item.setItemMeta(meta);
+    private ItemStack filler(Material m) {
+        return HeadFactory.decorate(new ItemStack(m), " ", null);
     }
 }
