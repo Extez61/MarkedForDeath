@@ -4,9 +4,18 @@
 #   https://modrinth.com/user/Extez0612
 # ============================================================
 
-# Language for in-game messages.
-# Supported values: en (English), tr (Turkish)
+# Fallback language. Players normally see messages in their OWN Minecraft
+# language (see per-player-language below). This language is only used for:
+#   - the server console, and
+#   - players whose language can't be detected or has no file in lang/.
+# Bundled: en (English), tr (Turkish)
 language: en
+
+# Shows every message and menu in each player's own Minecraft language
+# (Options → Language). Set to false to use the "language" above for everyone.
+# Add more languages by copying lang/en.yml to lang/<code>.yml
+# (e.g. de.yml, or de_de.yml for one exact locale).
+per-player-language: true
 
 game:
   # Total game duration in seconds after the runner touches a player.
@@ -42,6 +51,17 @@ game:
   # If false, dropping items is blocked for every game participant.
   allow-item-drop: true
 
+  # Anti-dupe: when a game ends, removes the kit items players dropped on the ground
+  # and the blocks they placed during the game, so kit items can't be kept afterwards.
+  # During a game, players also can't put items into chests, ender chests, shulkers,
+  # item frames, armor stands etc. (kit items would survive the game otherwise).
+  cleanup-leftovers: true
+
+  # Seconds players stay in spectator mode after a match ends, before everyone is
+  # returned to their old position, inventory and game mode. No new game can be
+  # started during this time. 0 = return immediately. Max: 300. Default: 5
+  end-spectate-seconds: 5
+
   # Controls the keepInventory gamerule while a game is running.
   # true  (default) → Players keep their items on death during the game.
   # false           → Players lose their items on death (vanilla behaviour).
@@ -71,6 +91,56 @@ tasks:
   lightning: false
   wither-effect: false
 
+# ── Interface ───────────────────────────────────────────────────────────────
+ui:
+  # Font of plugin messages and menus.
+  # false (default) → normal Minecraft font.
+  # true            → small-caps font (ѕᴍᴀʟʟ ᴄᴀᴘѕ).
+  # Player names, numbers and links are never converted. Apply with /mfd reload.
+  small-caps: false
+  # Confirmation screens: seconds before the confirm button turns green.
+  confirm-delay-seconds: 3
+  # Short XP sound after successful actions (kit saved, history cleared, ...).
+  success-sound: true
+  # Ghost-menu protection: a modified client can close a menu on its own screen
+  # without telling the server, leaving the menu "open" on the server (e.g. the
+  # task/runner selection stays locked). If a player with a plugin menu open does
+  # something that's impossible with a menu open (walking away, breaking/placing
+  # blocks, clicking, swinging, switching hotbar slot, chatting, commands), the
+  # server closes the menu for them. Falling, water currents, ice, knockback and the
+  # first moment after opening are ignored, so legit players aren't affected.
+  ghost-menu-protection: true
+
+# ── Match history (/mfdhistory) ─────────────────────────────────────────────
+history:
+  # Saves finished matches and shows them in /mfdhistory.
+  # Matches and statistics are stored encrypted (AES-256-GCM) in data/matches.db
+  # (SQLite) and can't be read or edited by hand. Never delete data/.key: without
+  # it the stored matches can't be decrypted.
+  enabled: true
+  # How many matches to keep. Oldest ones are deleted first.
+  max-matches: 135
+  # Date/time format shown in the menu (Java DateTimeFormatter pattern).
+  time-format: "HH:mm:ss"
+  date-format: "dd.MM.yyyy"
+
+# ── Player statistics (/mfd stats or the head button in /mfdhistory) ────────
+stats:
+  # Counts wins/losses per player and role (encrypted, see above). Stopped games don't count.
+  enabled: true
+
+# ── ViaVersion / ViaBackwards / ViaRewind ───────────────────────────────────
+# Only used when ViaVersion is installed. Players on other client versions can
+# join through it; these options keep the plugin safe for them.
+compatibility:
+  # Clients OLDER than the server (via ViaBackwards) see a warning screen once
+  # before editing a kit: their creative inventory may not keep newer items/data.
+  # After they confirm, they are never warned again.
+  old-client-kitedit-warning: true
+  # Re-sends the inventory after menu clicks for old clients so that blocked
+  # clicks don't leave "ghost" items on their cursor.
+  resync-old-client-menus: true
+
 # ── Update checker ──────────────────────────────────────────────────────────
 update-checker:
   # Checks Modrinth for updates on startup.
@@ -80,4 +150,4 @@ update-checker:
 # Use /mfd kiteditgui or /mfd kitedit <runner|guardians|imposter> to edit them in-game.
 
 # Internal, do not edit — used for config auto-updates.
-config-version: 1
+config-version: 9
