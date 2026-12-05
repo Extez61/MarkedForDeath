@@ -3,7 +3,11 @@
 #   Use /mfd kiteditgui or /mfd kitedit <runner|guardians|imposter>
 #   to edit kits in-game. This file is auto-saved on every edit.
 #
-#   Items are keyed by inventory slot index (0-35).
+#   Items are keyed by slot index: 0-35 inventory, 36-39 armor
+#   (36 boots, 37 leggings, 38 chestplate, 39 helmet), 40 off-hand.
+#   Kits edited in-game also store a full "item:" copy (enchantments,
+#   names, lore...). Simple fields: material, amount, unbreakable,
+#   potion-type, extended, upgraded.
 # ============================================================
 
 runner:
