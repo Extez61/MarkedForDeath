@@ -142,7 +142,7 @@ public class ConfigUpdater {
                     && oldCfg.contains(path)
                     && oldCfg.get(path) != null
                     && !(oldCfg.get(path) instanceof ConfigurationSection)) {
-                Object oldValue = oldCfg.get(path);
+                Object oldValue = convertLegacyValue(path, oldCfg.get(path));
                 out.append(noCr, 0, colon + 1).append(' ').append(serialize(oldValue)).append("\n");
             } else {
                 out.append(line).append("\n");
@@ -150,6 +150,34 @@ public class ConfigUpdater {
         }
 
         return out.toString();
+    }
+
+    /**
+     * Tipi değişen ayarlar için eski değeri yeni biçime çevirir.
+     * v1.1: task-visibility metindi (runner_only...), show-imposter-to-runner-in-chat boolean'dı;
+     * v1.2+: ikisi de sayı.
+     */
+    private Object convertLegacyValue(String path, Object value) {
+        if (value == null) return null;
+        String s = String.valueOf(value).trim().toLowerCase(java.util.Locale.ROOT);
+        switch (path) {
+            case "game.task-visibility":
+                switch (s) {
+                    case "runner_only": case "only_runner":                return 1;
+                    case "runner_and_imposter": case "imposter_and_runner": return 2;
+                    case "everyone":                                        return 3;
+                    default: return value;
+                }
+            case "history.time-format":
+                // v1.3: saatlere saniye eklendi.
+                return "hh:mm".equals(s) ? "HH:mm:ss" : value;
+            case "game.show-imposter-to-runner-in-chat":
+                if (s.equals("true"))  return 2;
+                if (s.equals("false")) return 1;
+                return value;
+            default:
+                return value;
+        }
     }
 
     private static final class StackEntry {
