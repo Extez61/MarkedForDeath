@@ -7,21 +7,29 @@
 
     <groupId>com.extez0612</groupId>
     <artifactId>MarkedForDeath</artifactId>
-    <version>1.2</version>
+    <version>1.3</version>
     <packaging>jar</packaging>
 
+    <!--
+      Desteklenen sunucular: Spigot / Paper 1.17 → 26.3
+
+      Neden en ESKİ API'ye karşı derleniyor?
+        Eklenti, desteklediği en eski sürümün API'sine karşı derlenir. Böylece
+        yeni sürümde eklenmiş bir metodu kazara kullanmak imkânsız olur.
+        Sürümler arasında değişen/kaldırılan API'lere (iksir API'si, sohbet API'si)
+        yalnızca reflection ile dokunulur (bkz. utils/VersionUtil).
+
+      Yeni sürümle uyumu doğrulamak için (kaldırılmış bir API kullanılıyor mu?):
+        mvn -P latest-api compile        (JDK 25 gerekir)
+      Bu profil yalnızca kontrol içindir; dağıtılan jar varsayılan profille üretilir.
+
+      Java 16 bytecode: 1.17 sunucuları Java 16 ile çalışır; daha yeni sunucular
+      (Java 17/21/25) Java 16 bytecode'unu sorunsuz yükler.
+    -->
     <properties>
-        <!--
-          Minecraft/Spigot moved to year.drop versioning in 2026 (26.1 "Tiny
-          Takeover", 26.2 "Chaos Cubed", ...). 26.1/26.2 both run on Java 25,
-          but the plugin bytecode itself does not need to target 25 to run on
-          that JVM - 21 is a safe modern baseline that still compiles cleanly
-          against the current spigot-api artifact below.
-        -->
-        <java.version>21</java.version>
+        <spigot.api.version>1.17.1-R0.1-SNAPSHOT</spigot.api.version>
+        <java.release>16</java.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <maven.compiler.source>21</maven.compiler.source>
-        <maven.compiler.target>21</maven.compiler.target>
     </properties>
 
     <repositories>
@@ -32,20 +40,23 @@
     </repositories>
 
     <dependencies>
-        <!--
-          Targets Spigot 26.2 ("Chaos Cubed"). Spigot confirmed no breaking
-          API changes for 26.1 vs 1.21.11, and 26.2 was a minor content-only
-          drop, so this plugin's code did not need any Bukkit-API-level
-          changes to keep working - only this dependency version bump.
-          If your server still runs 26.1.x, "26.1.2-R0.1-SNAPSHOT" also works.
-        -->
         <dependency>
             <groupId>org.spigotmc</groupId>
             <artifactId>spigot-api</artifactId>
-            <version>26.2-R0.1-SNAPSHOT</version>
+            <version>${spigot.api.version}</version>
             <scope>provided</scope>
         </dependency>
     </dependencies>
+
+    <profiles>
+        <profile>
+            <!-- En güncel API'ye karşı derleme kontrolü (Minecraft 26.3). -->
+            <id>latest-api</id>
+            <properties>
+                <spigot.api.version>26.3-R0.1-SNAPSHOT</spigot.api.version>
+            </properties>
+        </profile>
+    </profiles>
 
     <build>
         <plugins>
@@ -54,28 +65,25 @@
                 <artifactId>maven-compiler-plugin</artifactId>
                 <version>3.13.0</version>
                 <configuration>
-                    <release>21</release>
+                    <release>${java.release}</release>
                 </configuration>
-            </plugin>
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-shade-plugin</artifactId>
-                <version>3.5.3</version>
-                <executions>
-                    <execution>
-                        <phase>package</phase>
-                        <goals><goal>shade</goal></goals>
-                        <configuration>
-                            <createDependencyReducedPom>false</createDependencyReducedPom>
-                        </configuration>
-                    </execution>
-                </executions>
             </plugin>
         </plugins>
         <resources>
+            <!-- Sadece plugin.yml filtrelenir (${project.version}); diğer dosyalar olduğu gibi kopyalanır. -->
             <resource>
                 <directory>src/main/resources</directory>
                 <filtering>true</filtering>
+                <includes>
+                    <include>plugin.yml</include>
+                </includes>
+            </resource>
+            <resource>
+                <directory>src/main/resources</directory>
+                <filtering>false</filtering>
+                <excludes>
+                    <exclude>plugin.yml</exclude>
+                </excludes>
             </resource>
         </resources>
     </build>
