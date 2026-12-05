@@ -1,22 +1,32 @@
 name: MarkedForDeath
 version: ${project.version}
 main: com.extez0612.markedfordeath.MarkedForDeath
-api-version: "1.20"
+# En düşük desteklenen sürüm. Daha yeni sunucular (1.21.x, 26.x) da yükler.
+api-version: "1.17"
 authors: [ extez061 ]
 description: MarkedForDeath with Imposter Minigame
 website: https://modrinth.com/user/Extez0612
+# İsteğe bağlı: varsa farklı sürümden bağlanan oyuncular algılanır (ViaVersion API).
+softdepend: [ ViaVersion, ViaBackwards, ViaRewind ]
 
 commands:
   markedfordeath:
     description: MarkedForDeath main command
     aliases: [ mfd ]
-    usage: /mfd <start|stop|help|selectrunner|kitedit|kiteditgui>
+    usage: /mfd <start|stop|reload|help|selectrunner|kitedit|kiteditgui|history|stats|historyclear|statsreset|selectrunnergui|selecttask|selecttaskgui|versions>
   kitedit:
     description: Kit editor command (text-based). Also available as '/mfd kitedit'.
     usage: /kitedit <runner|guardians|imposter|leave>
   kiteditgui:
     description: Kit editor GUI. Also available as '/mfd kiteditgui'.
     usage: /kiteditgui
+  mfdhistory:
+    description: Shows past matches with player heads. Also available as '/mfd history'.
+    usage: /mfdhistory
+  mfdhistoryclear:
+    description: Clears the whole match history (admin, with confirmation). Also '/mfd historyclear'.
+    usage: /mfdhistoryclear
+    permission: markedfordeath.admin
 
 permissions:
   markedfordeath.admin:
@@ -25,3 +35,6 @@ permissions:
   markedfordeath.kitedit:
     description: Permission to edit kits
     default: op
+  markedfordeath.history:
+    description: Permission to view the match history (/mfdhistory)
+    default: true
